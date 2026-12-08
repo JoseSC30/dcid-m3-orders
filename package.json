@@ -10,14 +10,18 @@
     "test": "node --test"
   },
   "dependencies": {
-    "express": "^4.21.2",
+    "bcryptjs": "^2.4.3",
     "cors": "^2.8.5",
     "dotenv": "^16.4.7",
-    "pg": "^8.13.1",
+    "express": "^4.21.2",
     "jsonwebtoken": "^9.0.2",
-    "bcryptjs": "^2.4.3",
-    "qrcode": "^1.5.4",
+    "nodemailer": "^6.10.0",
     "pdfkit": "^0.15.2",
-    "nodemailer": "^6.10.0"
+    "pg": "^8.13.1",
+    "qrcode": "^1.5.4"
+  },
+  "devDependencies": {
+    "eslint": "10.16.0",
+    "eslint-plugin-security": "4.2.1"
   }
 }

@@ -10,7 +10,7 @@ permissions:
 
 jobs:
   test:
-    name: Comprobar y probar
+    name: Pruebas
     runs-on: ubuntu-latest
     timeout-minutes: 10
     steps:
@@ -40,3 +40,57 @@ jobs:
           path: test-results/results.xml
           retention-days: 7
           if-no-files-found: error
+
+  code-scan:
+    name: Seguridad de código (ESLint)
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - name: Descargar código
+        uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - name: Configurar Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+          cache: npm
+      - name: Instalar dependencias
+        run: npm ci
+      - name: Analizar código
+        run: npx --no-install eslint src --max-warnings=0
+
+  container:
+    name: Seguridad y construcción de imagen
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - name: Descargar código
+        uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - name: Analizar Dockerfile (Hadolint)
+        uses: hadolint/hadolint-action@v3.1.0
+        with:
+          dockerfile: Dockerfile
+          failure-threshold: style
+      - name: Construir imagen
+        run: docker build --pull --tag servicio-ci:local .
+      - name: Comprobar inicio del contenedor
+        run: |
+          id=$(docker run -d --rm -e PORT=3001 -e SERVICE=ci -p 127.0.0.1::3001 servicio-ci:local)
+          trap 'docker logs "$id"; docker stop "$id"' EXIT
+          port=$(docker port "$id" 3001/tcp | cut -d: -f2)
+          for attempt in {1..20}; do
+            if curl --fail --silent "http://127.0.0.1:$port/health"; then exit 0; fi
+            sleep 1
+          done
+          echo "El contenedor no respondió en /health" >&2
+          exit 1
+      - name: Analizar imagen (Grype)
+        uses: anchore/scan-action@v7
+        with:
+          image: servicio-ci:local
+          fail-build: true
+          severity-cutoff: high
+          output-format: table

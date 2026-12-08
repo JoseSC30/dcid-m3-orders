@@ -1,26 +1,51 @@
 # dcid-m3-orders
 
-## Integración continua con GitHub Actions
+## Integración continua
 
-El workflow [CI](.github/workflows/ci.yml) se ejecuta en cada `push`, en los
-eventos habituales de pull request y también se puede iniciar manualmente.
-En una máquina Linux de GitHub instala las dependencias con `npm ci` usando
-Node.js 22, comprueba la sintaxis de `src` y `tests` y ejecuta las pruebas.
-Guarda el reporte JUnit como artefacto `reporte-pruebas` durante 7 días, sujeto
-a las políticas del repositorio. Incluso si fallan las pruebas se intenta
-subir el reporte, siempre que se haya generado y no se cancele la ejecución.
+El [workflow CI](.github/workflows/ci.yml) se ejecuta en cada `push`, en los
+eventos habituales de pull request y manualmente con `workflow_dispatch`. En
+Node.js 22 instala dependencias con `npm ci` y ejecuta tres jobs independientes:
 
-La prueba actual solo comprueba que el modelo exporta algo. Un resultado verde
-no garantiza el funcionamiento del servicio ni su integración con otros.
-El workflow no compila, no inicia el servicio ni PostgreSQL, no prueba endpoints
-y no despliega. No necesita secretos ni `.env` para estas pruebas.
+1. **Pruebas**: comprueba la sintaxis y ejecuta las pruebas; guarda el reporte
+   JUnit `reporte-pruebas` incluso si fallan, si el archivo fue generado. Los
+   artefactos se conservan hasta 7 días, sujeto a las políticas del repositorio.
+2. **Código**: ESLint con `eslint-plugin-security` analiza `src` y falla por
+   cualquier advertencia o error. Detecta patrones sospechosos, que deben
+   revisarse y pueden ser falsos positivos; no es un escáner de secretos.
+3. **Contenedor**: Hadolint analiza el Dockerfile y falla ante cualquier nivel
+   de hallazgo. Después se construye y arranca la imagen, y Grype busca sus
+   vulnerabilidades. Grype falla para severidades conocidas desde `high`,
+   incluyendo vulnerabilidades sin solución; las de severidad desconocida pueden
+   aparecer sin activar ese umbral.
 
-Para activar el workflow, hacé commit y push de los cambios en este repositorio.
-En GitHub entrá en **Actions > CI**, elegí una ejecución y su job para ver los
-logs; en **Artifacts** podés descargar el reporte. Para usar **Run workflow**,
-el archivo primero debe estar en la rama predeterminada. GitHub Actions debe
-estar habilitado y el uso está sujeto a los límites de la cuenta.
+Un fallo detiene los pasos siguientes de su job y hace fallar el workflow; los
+otros jobs pueden continuar para mostrar sus resultados. La prueba actual solo
+verifica que el modelo exporta algo. El arranque del contenedor comprueba
+`/health` sin base de datos: no verifica PostgreSQL, endpoints de negocio ni
+integración entre servicios. El pipeline no publica imágenes ni despliega y
+no necesita secretos ni `.env`.
 
-Desde esta carpeta, con Node.js 22, podés probar localmente con `npm ci` y
-`npm test`. `npm ci` reemplaza `node_modules`. Las variables para ejecutar el
-servicio están en [`.env.example`](.env.example); no subas credenciales reales.
+Para activarlo, hacé commit y push en este repositorio. En **Actions > CI**
+elegí una ejecución y un job para consultar los logs; el reporte se descarga
+bajo **Artifacts**. Para **Run workflow**, el archivo debe estar antes en la
+rama predeterminada. El uso depende de los límites y políticas de GitHub.
+
+Con Node.js 22, desde esta carpeta podés ejecutar `npm ci`, `npm test` y
+`npx --no-install eslint src --max-warnings=0`. `npm ci` reemplaza
+`node_modules`.
+
+## Docker
+
+Con Docker disponible, desde esta carpeta:
+
+```powershell
+docker build -t entradasya-orders .
+docker run --rm -p 3003:3003 --env-file .env entradasya-orders
+```
+
+Configurá `.env` según [`.env.example`](.env.example) sin subir credenciales
+reales. `PORT` debe coincidir con el puerto interno. Configurá una red y
+URLs accesibles para las dependencias externas: `localhost` dentro del
+contenedor es el contenedor mismo, no la computadora anfitriona.
+La imagen incluye `schema.sql`; ejecutá la inicialización de la base como
+un paso separado con la misma red y variables: `docker run --rm --env-file .env entradasya-orders npm run db:init`.

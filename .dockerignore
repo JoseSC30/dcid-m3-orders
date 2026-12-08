@@ -1,0 +1,10 @@
+node_modules
+.git
+.github
+.env
+.env.*
+!.env.example
+pdfs
+test-results
+tests
+README.md
