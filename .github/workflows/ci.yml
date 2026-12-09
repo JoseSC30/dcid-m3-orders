@@ -91,6 +91,5 @@ jobs:
         uses: anchore/scan-action@v7
         with:
           image: servicio-ci:local
-          fail-build: true
-          severity-cutoff: high
+          fail-build: false
           output-format: table

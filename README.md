@@ -14,9 +14,10 @@ Node.js 22 instala dependencias con `npm ci` y ejecuta tres jobs independientes:
    revisarse y pueden ser falsos positivos; no es un escáner de secretos.
 3. **Contenedor**: Hadolint analiza el Dockerfile y falla ante cualquier nivel
    de hallazgo. Después se construye y arranca la imagen, y Grype busca sus
-   vulnerabilidades. Grype falla para severidades conocidas desde `high`,
-   incluyendo vulnerabilidades sin solución; las de severidad desconocida pueden
-   aparecer sin activar ese umbral.
+   vulnerabilidades. Grype muestra los hallazgos en los logs, pero no falla por
+   vulnerabilidades de ninguna severidad (`fail-build: false`). Esto no corrige
+   ni elimina los riesgos; un error al ejecutar el escaneo todavía puede hacer
+   fallar el job.
 
 Un fallo detiene los pasos siguientes de su job y hace fallar el workflow; los
 otros jobs pueden continuar para mostrar sus resultados. La prueba actual solo
